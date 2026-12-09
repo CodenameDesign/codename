@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Point Tupper: boom, bust and reinvention</title>
+<style>
+  html,body{margin:0;background:#fff}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+</style>
+</head>
+<body>
+<div id="point-tupper-timeline"></div>
+
+<script>
+(function(){
+  /* ---------------------------------------------------------------
+     DATA — edit here. kind: 'done' (solid dot) or 'plan' (hollow dot)
+     --------------------------------------------------------------- */
+  var TITLE = 'Point Tupper: boom, bust and reinvention';
+  var DESC = [
+    'Point Tupper, Nova Scotia has been a proving ground for waves of industrial ambition since the 1960s.',
+    'The Canso Causeway opened the way for pulp and paper, oil refining and heavy-water production for Canada’s nuclear industry. Now the former fishing port on the Strait of Canso in Cape Breton is being positioned to host hyperscale data centres and, one day, green hydrogen, says developer EverWind Fuels.'
+  ];
+
+  var ERAS = [
+    { label:'1950s–70s', name:'Industry arrives', color:'#00b88a', events:[
+      { y:'1955',    t:'Canso Causeway links Cape Breton Island to mainland Nova Scotia, helping to bring industry to Point Tupper.' },
+      { y:'1962',    t:'Sweden’s Stora opens a pulp and paper mill, a major regional employer.' },
+      { y:'1966–70', t:'A heavy-water plant is built to supply Canada’s nuclear industry. It is later owned by Atomic Energy of Canada Ltd, a Crown corporation.' },
+      { y:'1970–71', t:'Gulf Oil opens a refinery that can process 87,000 barrels of crude a day.' }
+    ]},
+    { label:'1980s', name:'Decline', color:'#c71e1d', events:[
+      { y:'1981', t:'Gulf Oil closes the refinery.' },
+      { y:'1985', t:'Atomic Energy of Canada shuts the heavy-water plant.' }
+    ]},
+    { label:'1990s', name:'Rebuilding', color:'#fa8c00', events:[
+      { y:'1992', t:'The former Gulf refinery becomes an oil and gas storage and shipping terminal.' },
+      { y:'1998', t:'Stora invests $850 million in a new paper machine, one of Nova Scotia’s largest industrial investments at the time.' }
+    ]},
+    { label:'2000s–10s', name:'Paper mill reboot', color:'#378ADD', events:[
+      { y:'2007', t:'Stora sells its North American operations, including its Point Tupper operation, to US-based NewPage.' },
+      { y:'2011', t:'NewPage closes paper mill and later files for bankruptcy.' },
+      { y:'2012', t:'The facility reopens as Port Hawkesbury Paper after sale to a BC-based mill operator.' }
+    ]},
+    { label:'2020s', name:'Hydrogen to AI', color:'#7a4fd1', events:[
+      { y:'2022', t:'EverWind acquires the Point Tupper marine terminal from NuStar Energy for $60 million, planning a green hydrogen and ammonia hub.' },
+      { y:'2023', t:'Nova Scotia conditionally approves the first phase of the hydrogen and ammonia project.' },
+      { y:'2026', s:'October', t:'EverWind announces a $10 billion private investment in a data centre campus and four wind projects. AI firm Anthropic signs a 20-year lease for the campus’ first phase.' },
+      { y:'2027', s:'Late', t:'The first 95 MW of data centre capacity are due online.', kind:'plan' },
+      { y:'2028', t:'A 325 MW expansion would raise capacity to 420 MW.', kind:'plan' }
+    ]}
+  ];
+
+  /* ---------------------------------------------------------------
+     STYLES (injected into a shadow root so Drupal CSS can't leak in)
+     --------------------------------------------------------------- */
+  var CSS = '\
+  :host{display:block}\
+  *{box-sizing:border-box}\
+  .wrap{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#222;padding:1rem;background:#fff;width:100%}\
+  .title{font-size:18px;font-weight:600;line-height:1.25;color:#222;margin:0 0 6px}\
+  .desc{font-size:15px;line-height:1.5;color:#666;margin:0 0 10px}\
+  .key{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#666;margin:22px 0 4px;align-items:center}\
+  .key span{display:inline-flex;align-items:center;gap:6px}\
+  .key i{width:10px;height:10px;border-radius:50%;display:inline-block;background:#666}\
+  .key i.h{background:#ccc}\
+  .era{margin-top:30px}\
+  .tl{position:relative}\
+  .spine{position:absolute;left:calc(5.25rem + 15px);width:2px;background:#e3e3e3;top:0;height:0}\
+  .era-h{display:grid;grid-template-columns:5.25rem 1fr;column-gap:30px;align-items:center;margin:0 0 4px}\
+  .chip{justify-self:end;font-size:12px;font-weight:700;color:#fff;border-radius:3px;padding:3px 8px;line-height:1.2;white-space:nowrap}\
+  .era-n{font-size:13px;font-weight:600;color:#222}\
+  ol{list-style:none;margin:0;padding:0}\
+  li{position:relative;display:grid;grid-template-columns:5.25rem 1fr;column-gap:30px;padding:7px 0}\
+  .yr{text-align:right;font-size:13px;font-weight:700;color:#222;line-height:1.35;padding-top:1px}\
+  .yr small{display:block;font-size:11px;font-weight:400;color:#888;line-height:1.2}\
+  .dot{position:absolute;left:calc(5.25rem + 9px);top:11px;width:14px;height:14px;border-radius:50%;background:var(--c)}\
+  .dot.p{background:#fff;background:color-mix(in srgb,var(--c) 30%,#fff)}\
+  .tx{font-size:13px;line-height:1.5;color:#444;padding-top:1px}\
+  @media (max-width:480px){\
+    li,.era-h{grid-template-columns:4rem 1fr;column-gap:28px}\
+    .spine{left:calc(4rem + 15px)}\
+    .chip{font-size:11px;padding:3px 6px}\
+    .dot{left:calc(4rem + 9px)}\
+  }';
+
+  /* ---------------------------------------------------------------
+     RENDER
+     --------------------------------------------------------------- */
+  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+  var html = '<div class="wrap">'
+    + '<h2 class="title">'+esc(TITLE)+'</h2>'
+    + DESC.map(function(p){return '<p class="desc">'+esc(p)+'</p>';}).join('')
+    + '<div class="key"><span><i></i>Happened</span><span><i class="h"></i>Planned or projected</span></div>';
+
+  html += '<div class="tl"><div class="spine"></div>';
+  ERAS.forEach(function(era){
+    html += '<section class="era" style="--c:'+era.color+'">'
+      + '<div class="era-h"><span class="chip" style="background:'+era.color+'">'+esc(era.label)+'</span>'
+      + '<span class="era-n">'+esc(era.name)+'</span></div><ol>';
+    era.events.forEach(function(e){
+      var plan = e.kind === 'plan';
+      html += '<li style="--c:'+era.color+'"><div class="yr">'+esc(e.y)+(e.s?'<small>'+esc(e.s)+'</small>':'')+'</div>'
+        + '<span class="dot '+(plan?'p':'s')+'"></span>'
+        + '<div class="tx">'+esc(e.t)+'</div></li>';
+    });
+    html += '</ol></section>';
+  });
+  html += '</div></div>';
+
+  var host = document.getElementById('point-tupper-timeline');
+  var root = host.attachShadow ? host.attachShadow({mode:'open'}) : host;
+  root.innerHTML = '<style>'+CSS+'</style>'+html;
+
+  function sizeSpine(){
+    var tl = root.querySelector('.tl'), sp = root.querySelector('.spine');
+    var dots = root.querySelectorAll('.dot'), chip = root.querySelector('.chip');
+    if(!tl||!sp||!dots.length||!chip) return;
+    var t = tl.getBoundingClientRect().top;
+    var c = chip.getBoundingClientRect(), d = dots[dots.length-1].getBoundingClientRect();
+    var start = (c.top + c.height/2) - t, end = (d.top + d.height/2) - t;
+    sp.style.top = start + 'px';
+    sp.style.height = Math.max(0, end - start) + 'px';
+  }
+  sizeSpine();
+  window.addEventListener('resize', sizeSpine);
+  window.addEventListener('load', sizeSpine);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeSpine);
+})();
+</script>
+</body>
+</html>
